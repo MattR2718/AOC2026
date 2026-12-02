@@ -7,7 +7,7 @@ This repository contains my solutions for [Advent of Code 2026](https://adventof
 | Day   | Part 1 | Part 2 |
 |-------|--------|--------|
 | 1     | ✅     | ✅     |
-| 2     |  ❌    | ❌     |
+| 2     | ✅     | ✅     |
 | 3     | ❌     | ❌     |
 | 4     | ❌     | ❌     |
 | 5     | ❌     | ❌     |
