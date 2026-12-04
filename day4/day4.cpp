@@ -26,8 +26,11 @@ enum col { R = 0, O, Y, G, B, V };
 auto parse_input(const std::string_view sv) {
   std::vector<std::string_view> in;
 
-  InputUtils::for_each_line(sv,
-                            [&in](const auto &line) { in.emplace_back(line); });
+  InputUtils::for_each_line(sv, [&in](const auto &line) {
+    if (!line.empty()) {
+      in.emplace_back(line);
+    }
+  });
   return in;
 }
 
@@ -40,71 +43,38 @@ struct Shortest {
   }
 };
 
-std::vector<std::string> get_next_to_push(const std::string_view bc,
-                                          const auto &i,
-                                          const std::string curr) {
-  std::vector<std::string> r;
-  if (i == bc.length()) {
-    return std::vector<std::string>{};
-  } else if (bc[i] != '?') {
-    return std::vector<std::string>{curr + bc[i]};
-  } else {
-    static std::string cols = "roygbv";
-    int curr_idx = curr.length();
-    for (const auto c : cols) {
-      r.emplace_back(curr + c);
-    }
-  }
-  return r;
-}
-
-bool check(const std::string_view bc, const std::string_view curr) {
-  for (std::size_t i = 0; i < bc.length(); i++) {
-    if (bc[i] != curr[i % curr.length()] && bc[i] != '?') {
-      return false;
-    }
-  }
-  return true;
-}
-
 auto p1(const auto input) {
   uint64_t p1_v = 0;
 
-  std::size_t pm = 0;
-  std::size_t m = 0;
-
   for (const auto &bc : input) {
-    std::println("Current Barcode: {}", bc);
-    std::priority_queue<std::string, std::vector<std::string>, Shortest> pq;
-    pq.push_range(get_next_to_push(bc, 0, ""));
-    while (!pq.empty()) {
-      auto curr = pq.top();
-      pq.pop();
-      std::println("\tCurr: {}", curr);
+    uint64_t len = 0;
+    bool valid = false;
+    while (!valid) {
+      len++;
+      std::vector<std::set<char>> buckets(len);
 
-      m = std::max(m, curr.length());
-      if (m != pm) {
-        std::println("Length: {}", m);
-        pm = m;
+      for (std::size_t i = 0; i < bc.length(); i += len) {
+        for (std::size_t j = 0; j < len; j++) {
+          if (i + j < bc.length()) {
+            buckets[j].emplace(bc[i + j]);
+          }
+        }
       }
 
-      if (check(bc, curr)) {
-        p1_v += curr.length();
-        break;
-      } else {
-        pq.push_range(get_next_to_push(bc, curr.length(), curr));
-      }
+      valid = std::ranges::all_of(buckets, [](const std::set<char> &s) {
+        return s.empty() || s.size() == 1 || (s.size() == 2 && s.contains('?'));
+      });
     }
+    p1_v += len;
   }
 
   return p1_v;
 }
 
 auto solve(const auto &input) {
-  std::println("{}", input);
   auto p2_line = input | std::views::join | std::ranges::to<std::string>();
   std::vector<std::string_view> p2 = {p2_line};
-  return std::pair{p1(input), 0};
+  return std::pair{p1(input), p1(p2)};
 }
 
 int main(int argc, char **argv) {
