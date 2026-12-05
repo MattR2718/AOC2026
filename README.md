@@ -9,8 +9,8 @@ This repository contains my solutions for [Advent of Code 2026](https://adventof
 | 1     | ✅     | ✅     |
 | 2     |  ✅    | ✅     |
 | 3     |  ✅    |   ✅   |
-| 4     |  ✅    | ✅     |
-| 5     | ❌     | ❌     |
+| 4     |   ✅   |      |
+| 5     |      ✅| ✅     |
 | 6     | ❌     | ❌     |
 | 7     | ❌     | ❌     |
 | 8     | ❌     | ❌     |

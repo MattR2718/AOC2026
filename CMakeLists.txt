@@ -29,12 +29,16 @@ message(${CMAKE_BINARY_DIR})
 
 include_directories(${PROJECT_SOURCE_DIR}/utils)
 
+if (CMAKE_CXX_COMPILER_ID STREQUAL "GNU")
+  add_compile_options($<$<COMPILE_LANGUAGE:CXX>:-freflection>)
+  link_libraries(stdc++exp)
+endif()
 
 add_subdirectory(day1)
 add_subdirectory(day2)
 add_subdirectory(day3)
 add_subdirectory(day4)
-#add_subdirectory(day5)
+add_subdirectory(day5)
 #add_subdirectory(day6)
 #add_subdirectory(day7)
 #add_subdirectory(day8)
