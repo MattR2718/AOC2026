@@ -182,5 +182,3 @@ int main(int argc, char **argv) {
   std::println("Part 1: {}", p1);
   std::println("Part 2: {}", p2);
 }
-
-// 21921 low
