@@ -92,6 +92,35 @@ template <typename T> struct Grid {
     offsets_4 = {-s, -1, 1, s};
   }
 
+  // Add a row to bottom of grid
+  // Sorts out top padding and calculating widths on first addition
+  // Call finish to add bottom padding
+  constexpr void add_row(std::string_view line) {
+    if (rows == 0) {
+      cols = line.size();
+      stride = cols + 2 * padding;
+      // Top border
+      data.insert(data.end(), padding * stride, border_value);
+    }
+
+    // Left border
+    data.insert(data.end(), padding, border_value);
+    // Row content
+    for (char c : line) {
+      data.push_back(static_cast<T>(c));
+    }
+    // Right border
+    data.insert(data.end(), padding, border_value);
+
+    ++rows;
+  }
+
+  // Add bottom padding to finish add_row loop
+  constexpr void finish() {
+    data.insert(data.end(), padding * stride, border_value);
+    init_offsets();
+  }
+
   // Accessors
 
   // 2D Access
