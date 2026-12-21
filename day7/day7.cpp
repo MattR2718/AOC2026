@@ -16,10 +16,12 @@
 #include <vector>
 
 #include "input.h"
+#include "lp_data/HConst.h"
 #include "reflect_print.h"
 #include "string_utils.h"
 #include "timer.h"
 
+#include "Highs.h"
 #include <ctre.hpp>
 
 // Embed input at compile time
@@ -73,16 +75,14 @@ auto parse_input(const std::string_view sv) {
               ctre::match<R"((\w+) is at (\-?\d+),(\-?\d+))">(line)) {
         in.known.push_back(std::make_pair(
             name.to_string(), point_t{x.to_number(), y.to_number()}));
-      }
-      if (auto [whole, target, dx, dy, origin] =
-              ctre::match<R"((\w+) is \+?([\-]?\d+),\+?([\-]?\d+) from (\w+))">(
-                  line)) {
+      } else if (auto [whole, target, dx, dy, origin] = ctre::match<
+                     R"((\w+) is \+?([\-]?\d+),\+?([\-]?\d+) from (\w+))">(
+                     line)) {
         in.from.push_back(std::make_pair(
             target.to_string(),
             from_t{dx.to_number(), dy.to_number(), origin.to_string()}));
-      }
-      if (auto [whole, target, first, second] =
-              ctre::match<R"((\w+) is between (\w+) and (\w+))">(line)) {
+      } else if (auto [whole, target, first, second] =
+                     ctre::match<R"((\w+) is between (\w+) and (\w+))">(line)) {
         in.between.push_back(
             std::make_pair(target.to_string(),
                            between_t{first.to_string(), second.to_string()}));
@@ -136,52 +136,76 @@ void write_lp_file(const input_t &input) {
     }
   }
 }
-/*
-auto eval_tag(std::string tag, input_t &in) {
-  // std::println("SEARCHING FOR: {}", tag);
-  if (in.known.contains(tag)) {
-    return in.known.at(tag);
-  } else if (in.from.contains(tag)) {
-    return in.known[tag] =
-               in.from.at(tag).offset + eval_tag(in.from.at(tag).from, in);
-    // return in.known.at(tag);
-  } else if (in.between.contains(tag)) {
-    return in.known[tag] = (eval_tag(in.between.at(tag).p1, in) +
-                            eval_tag(in.between.at(tag).p2, in)) /
-                           2;
-    // return in.known.at(tag);
-  } else {
-    return point_t{};
-    std::println("-------");
-    // Find when it is part of another combination
-    for (const auto &[k, v] : in.between) {
-      if (v.p1 == tag) {
-        // k is between tag and v.p2
-        //  v.p2 - 2 * (v.p2 - k) = tag
-        //  -v.p2 + 2k = tag
-        //  tag = 2 * k - v.p2
-        std::println("{} is between {} and {}", k, tag, v.p2);
-        // return in.known[tag] = (eval_tag(k, in) * 2) - eval_tag(v.p2, in);
-      } else if (v.p2 == tag) {
-        // k is between v.p1 and tag
-        // v.p1 + 2 * (k - v.p1) = tag
-        // 2 * k - v.p1 = tag
-        std::println("{} is between {} and {}", k, v.p1, tag);
-        // return in.known[tag] = (eval_tag(k, in) * 2) - eval_tag(v.p1, in);
-      }
-    }
-    for (const auto &[k, v] : in.from) {
-      if (v.from == tag) {
-        // k is v.offset from tag
-        // k - v.offset = tag
-        std::println("{} is {} from {}", k, v.offset, tag);
-        // return in.known[tag] = eval_tag(k, in) - v.offset;
-      }
-    }
-    return point_t{};
+
+void add_row(Highs &highs, double lower, double upper,
+             std::initializer_list<std::pair<HighsInt, double>> terms) {
+  std::vector<HighsInt> idx;
+  std::vector<double> vals;
+  idx.reserve(terms.size());
+  vals.reserve(terms.size());
+  for (auto [col, coeff] : terms) {
+    idx.push_back(col);
+    vals.push_back(coeff);
   }
+  highs.addRow(lower, upper, static_cast<HighsInt>(idx.size()), idx.data(),
+               vals.data());
 }
-*/
+
+auto solve(const input_t &input) {
+
+  Highs highs;
+  highs.setOptionValue("output_flag", false);
+  highs.setOptionValue("threads", 1);
+  const double inf = kHighsInf;
+
+  auto get_var = [&](std::string nam) {
+    static std::map<std::string, int> names;
+    static int next_v = 0;
+    if (!names.contains(nam)) {
+      names[nam] = next_v++;
+      highs.addVar(-inf, inf);
+    }
+    return names[nam];
+  };
+
+  // Known
+  for (const auto &[name, p] : input.known) {
+    add_row(highs, p.x, p.x, {{get_var(name + "_x"), 1}});
+    add_row(highs, p.y, p.y, {{get_var(name + "_y"), 1}});
+  }
+
+  // from
+  for (const auto &[name, from] : input.from) {
+    add_row(highs, from.offset.x, from.offset.x,
+            {{get_var(name + "_x"), 1}, {get_var(from.from + "_x"), -1}});
+    add_row(highs, from.offset.y, from.offset.y,
+            {{get_var(name + "_y"), 1}, {get_var(from.from + "_y"), -1}});
+  }
+
+  // between
+  for (const auto &[name, between] : input.between) {
+    add_row(highs, 0, 0,
+            {{get_var(between.p1 + "_x"), 1},
+             {get_var(between.p2 + "_x"), 1},
+             {get_var(name + "_x"), -2}});
+    add_row(highs, 0, 0,
+            {{get_var(between.p1 + "_y"), 1},
+             {get_var(between.p2 + "_y"), 1},
+             {get_var(name + "_y"), -2}});
+  }
+
+  highs.run();
+
+  if (highs.getModelStatus() == HighsModelStatus::kOptimal) {
+    auto vals = highs.getSolution().col_value;
+    return std::pair{
+        std::format("{},{}", vals[get_var("SHOVEL_x")],
+                    vals[get_var("SHOVEL_y")]),
+        std::format("{},{}", vals[get_var("X_x")], vals[get_var("X_y")])};
+  }
+  return std::pair{std::string{"0,0"}, std::string{"0,0"}};
+}
+
 int main(int argc, char **argv) {
   Timer::ScopedTimer timer("Day2");
 
@@ -189,7 +213,9 @@ int main(int argc, char **argv) {
 
   std::string runtime_input = InputUtils::read_runtime_override(argc, argv);
 
-  write_lp_file(runtime_input.empty() ? ct_input : parse_input(runtime_input));
+  auto [p1, p2]{
+      solve(runtime_input.empty() ? ct_input : parse_input(runtime_input))};
 
-  std::system(R"(lp_solve day7.lp | grep -E '^(SHOVEL|X)_[xy]\b')");
+  std::println("Part 1: {}", p1);
+  std::println("Part 2: {}", p2);
 }
