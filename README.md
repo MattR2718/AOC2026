@@ -14,7 +14,7 @@ This repository contains my solutions for [Advent of Code 2026](https://adventof
 | 6     |     ✅ |   ✅   |
 | 7     |     ✅ |   ✅   |
 | 8     |     ✅ |  ✅    |
-| 9     |    ✅  |   ✅   |
-| 10     | ❌    | ❌   |
+| 9     |   ✅   |   ✅   |
+| 10     |   ✅  |  ✅  |
 | 11     |  ✅   | ❌   |
 | 12     | ❌    | ❌   |
